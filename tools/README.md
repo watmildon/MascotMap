@@ -77,6 +77,25 @@ than authoring 221 categories by hand.
 is also partly metonymic ("Shockers" → Wheat, "Coalers" → Miners, "Big Red" → a
 letter E), which no knowledge graph resolves anyway.
 
+## The "one-of-a-kind" filter
+
+Counts how many schools share each mascot, keyed on the **normalized** name
+(`normalizeMascot`) so "Elk" and "Elks" land in one bucket rather than each
+looking like a one-off. Values that normalize to an empty string ("?", "---")
+are skipped, or they would all pool into a single bogus bucket.
+
+The count depends on which layers are visible, so it is recomputed on load and
+whenever a layer toggle changes:
+
+| visible | one-of-a-kind mascots |
+|---|---|
+| OSM only | 522 |
+| scraped only | 2,156 |
+| both | 2,350 |
+
+Both-layers is less than the sum because 328 mascots that are unique *within*
+one layer also appear in the other.
+
 ## Scraper issue report
 
 `node tools/scraper-issues.mjs` writes `scraper-issues.json` at the repo root —

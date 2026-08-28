@@ -18,7 +18,7 @@ function mkEl(tag = "div") {
     querySelectorAll() { return this.children; } };
   return e;
 }
-for (const id of ["map","panel","status","mascot-filter","category-list","chips","count-osm","count-scraped","toggle-osm","toggle-scraped","legs-enabled","legs-slider","legs-value","legs-ticks","legs-row"]) els[id] = mkEl();
+for (const id of ["map","panel","status","mascot-filter","category-list","chips","count-osm","count-scraped","toggle-osm","toggle-scraped","legs-enabled","legs-slider","legs-value","legs-ticks","legs-row","unique-only","unique-count","unique-row"]) els[id] = mkEl();
 
 const filtersSet = {};
 const sources = {};
@@ -115,6 +115,30 @@ check("snakes included at 0 legs", ev("legsMatch({legs: 0})") === true);
 
 ev("legsActive = false;");
 ev('applyMascotFilter("")');
+
+// --- unique filter ---
+check("unique defaults to inactive", ev("uniqueActive") === false);
+check("no unique filter while inactive", ev("uniqueFilterExpr()") === null);
+
+ev("uniqueActive = true;");
+check("unique filter tests shared === 1",
+      JSON.stringify(ev("uniqueFilterExpr()")) === '["==",["coalesce",["get","shared"],0],1]',
+      JSON.stringify(ev("uniqueFilterExpr()")));
+check("uniqueMatch accepts a one-off", ev("uniqueMatch({shared: 1})") === true);
+check("uniqueMatch rejects a shared mascot", ev("uniqueMatch({shared: 9})") === false);
+check("uniqueMatch rejects an unstamped feature", ev("uniqueMatch({})") === false);
+
+// Unique must COMBINE with legs and with a category, not replace them.
+ev("legsActive = true; legsWanted = 4;");
+ev('applyMascotFilter("mammal")');
+const triple = JSON.stringify(filtersSet["osm-symbol"]);
+check("unique combines with legs and category",
+      triple.startsWith('["all"') && triple.includes('"cats"') &&
+      triple.includes('"legs"') && triple.includes('"shared"'), triple);
+
+ev("uniqueActive = false; legsActive = false;");
+ev('applyMascotFilter("")');
+check("all filters cleared", filtersSet["osm-symbol"] === null);
 
 console.log(fail ? `\n${fail} FAILURES` : "\nall wiring checks passed");
 process.exit(fail ? 1 : 0);

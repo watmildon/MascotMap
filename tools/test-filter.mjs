@@ -135,6 +135,43 @@ check("8+ legs are spiders/scorpions/lobsters", eight.length > 0, `${eight.lengt
 // Every leg count present in the data is within range.
 check("all leg values in 0..8 or -1", all.every((f) => f.legs === -1 || (f.legs >= 0 && f.legs <= 8)));
 
+// --- uniqueness ---
+// Mirrors recomputeUniqueness(): tally normalized mascot names across the data.
+const shareCounts = new Map();
+for (const f of all) {
+  const raw = (f.mascot || "").trim();
+  const k = raw && normalizeMascot(raw);
+  if (!k) continue;
+  shareCounts.set(k, (shareCounts.get(k) || 0) + 1);
+}
+const uniques = [...shareCounts].filter(([, n]) => n === 1);
+check("some mascots are unique", uniques.length > 0, `${uniques.length} one-of-a-kind`);
+
+// Normalization must merge spelling variants, or "Elk"/"Elks" both look unique.
+check("Elk and Elks share a bucket",
+      normalizeMascot("Elk") === normalizeMascot("Elks"));
+const elkCount = shareCounts.get(normalizeMascot("Elks")) || 0;
+check("Elk(s) not counted as unique", elkCount > 1, `${elkCount} occurrences`);
+
+// Common mascots must never be unique.
+for (const name of ["Eagles", "Tigers", "Panthers", "Bulldogs"]) {
+  const n = shareCounts.get(normalizeMascot(name)) || 0;
+  check(`"${name}" is not unique`, n > 1, `${n} schools`);
+}
+
+// A unique mascot must genuinely occur exactly once in the source features.
+const sample = uniques.slice(0, 20);
+const wrong = sample.filter(([k]) =>
+  all.filter((f) => (f.mascot || "").trim() && normalizeMascot(f.mascot.trim()) === k).length !== 1);
+check("sampled uniques really occur once", wrong.length === 0, `${wrong.length} bad of ${sample.length}`);
+
+// Blank mascots must never count as unique.
+check("blank mascots excluded", !shareCounts.has(""));
+// Punctuation-only values normalize to "" and must not pool into one bucket.
+check("punctuation-only values excluded",
+      all.filter((f) => ["?", "---", "!"].includes((f.mascot || "").trim()))
+         .every((f) => !shareCounts.has(normalizeMascot(f.mascot.trim()))));
+
 // Substring collisions: "|bird|" must not match inside another tag.
 const birdish = all.filter((f) => f.cats.includes("|bird|"));
 check("bird tag is delimiter-safe", birdish.every((f) => (C[f.icon] || []).includes("bird")));

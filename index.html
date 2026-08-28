@@ -32,7 +32,8 @@
     }
     #chips button:hover { background: #e6ebf5; }
     #chips button[aria-pressed="true"] { background: #2065c8; border-color: #2065c8; color: #fff; }
-    #legs-row { margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; }
+    #unique-row { margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; font-size: 13px; }
+    #legs-row { margin-top: 8px; }
     #legs-toggle-label { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; cursor: pointer; }
     #legs-value { margin-left: auto; color: #2065c8; font-variant-numeric: tabular-nums; }
     #legs-slider { width: 100%; box-sizing: border-box; margin: 0; }
@@ -64,6 +65,10 @@
            placeholder="Try “mammal”, or any mascot name…" autocomplete="off" />
     <datalist id="category-list"></datalist>
     <div id="chips"></div>
+    <label id="unique-row">
+      <input type="checkbox" id="unique-only" /> Only one-of-a-kind mascots
+      <span class="count" id="unique-count"></span>
+    </label>
     <div id="legs-row">
       <label id="legs-toggle-label">
         <input type="checkbox" id="legs-enabled" /> Legs:
@@ -231,7 +236,13 @@
       });
     }
 
+    // Layer visibility is tracked here as well as on the map, because
+    // uniqueness counts depend on which layers are currently shown.
+    const layerShown = { osm: true, scraped: true };
+    const layerVisible = (id) => layerShown[id];
+
     function setLayerVisible(id, visible) {
+      layerShown[id] = visible;
       const v = visible ? "visible" : "none";
       map.setLayoutProperty(id + "-circle", "visibility", v);
       map.setLayoutProperty(id + "-symbol", "visibility", v);
@@ -290,15 +301,61 @@
           mode = "text";
         }
       }
-      // The leg slider is an independent axis — combine rather than replace.
-      const legFilter = legsFilterExpr();
-      if (legFilter) filter = filter ? ["all", filter, legFilter] : legFilter;
+      // Legs and uniqueness are independent axes — combine rather than replace.
+      for (const extra of [legsFilterExpr(), uniqueFilterExpr()]) {
+        if (extra) filter = filter ? ["all", filter, extra] : extra;
+      }
 
       for (const id of ["osm", "scraped"]) {
         map.setFilter(id + "-circle", filter);
         map.setFilter(id + "-symbol", filter);
       }
       reportFilter(term, mode);
+    }
+
+    // --- uniqueness ---
+    // A mascot is "unique" when its normalized name appears at exactly one
+    // school across the visible layers. Normalizing matters: without it "Elk"
+    // and "Elks" would each look like a one-off. Counted per visible layer and
+    // recomputed whenever the layer toggles change, so the answer always
+    // matches what's on screen.
+    let uniqueActive = false;
+
+    function recomputeUniqueness() {
+      const counts = new Map();
+      const layers = ["osm", "scraped"].filter(layerVisible);
+      for (const id of layers) {
+        const data = (map.getSource(id) || {})._data;
+        if (!data || !data.features) continue;
+        for (const f of data.features) {
+          const raw = ((f.properties || {}).mascot || "").trim();
+          const key = raw && normalizeMascot(raw);
+          // "?" and "---" normalize to "", which would pool unrelated features
+          // into one bucket — treat those as having no mascot at all.
+          if (!key) continue;
+          counts.set(key, (counts.get(key) || 0) + 1);
+        }
+      }
+      // Stamp the tally onto each feature so MapLibre can filter on it.
+      for (const id of ["osm", "scraped"]) {
+        const src = map.getSource(id);
+        const data = src && src._data;
+        if (!data || !data.features) continue;
+        for (const f of data.features) {
+          const raw = ((f.properties || {}).mascot || "").trim();
+          const key = raw && normalizeMascot(raw);
+          f.properties.shared = key ? counts.get(key) || 0 : 0;
+        }
+        if (uniqueActive) src.setData(data);
+      }
+      return counts;
+    }
+
+    function uniqueFilterExpr() {
+      return uniqueActive ? ["==", ["coalesce", ["get", "shared"], 0], 1] : null;
+    }
+    function uniqueMatch(p) {
+      return !uniqueActive || p.shared === 1;
     }
 
     // Current state of the leg slider. legsActive === false means "any".
@@ -321,7 +378,7 @@
     // Count what a filter actually matched, so an empty result is legible
     // rather than looking like a broken map.
     function reportFilter(term, mode) {
-      if (!term && !legsActive) { setStatus(""); return; }
+      if (!term && !legsActive && !uniqueActive) { setStatus(""); return; }
       let n = 0;
       for (const id of ["osm", "scraped"]) {
         const src = map.getSource(id);
@@ -329,7 +386,7 @@
         if (!data || !data.features) continue;
         for (const f of data.features) {
           const p = f.properties || {};
-          if (!legsMatch(p)) continue;
+          if (!legsMatch(p) || !uniqueMatch(p)) continue;
           if (mode === "uncategorized") {
             if (!(p.cats || "")) n++;
           } else if (mode === "category") {
@@ -343,8 +400,11 @@
       const legWhat = legsActive
         ? (legsWanted >= 8 ? "8+ legs" : legsWanted === 1 ? "1 leg" : `${legsWanted} legs`)
         : "";
-      const what = term && legsActive ? `${termWhat} with ${legWhat}`
-        : legsActive ? legWhat : termWhat;
+      const parts = [];
+      if (term) parts.push(termWhat);
+      if (legsActive) parts.push(legWhat);
+      if (uniqueActive) parts.push("found at only one school");
+      const what = parts.join(" · ");
       setStatus(n ? `${n.toLocaleString()} matching ${what}` : `No mascots match ${what}`);
     }
 
@@ -402,6 +462,7 @@
         const prepared = await prepareData(map, fc);
         map.getSource("scraped").setData(prepared);
         document.getElementById("count-scraped").textContent = prepared.features.length;
+        refreshUnique();
       } catch (e) {
         setStatus("Could not load scraped data — are you serving over http?");
       }
@@ -409,9 +470,11 @@
       // Toggles just flip layer visibility — both layers are loaded once.
       document.getElementById("toggle-osm").addEventListener("change", (e) => {
         setLayerVisible("osm", e.target.checked);
+        refreshUnique();
       });
       document.getElementById("toggle-scraped").addEventListener("change", (e) => {
         setLayerVisible("scraped", e.target.checked);
+        refreshUnique();
       });
 
       // Live filter across both layers — category-aware, else mascot text.
@@ -450,6 +513,23 @@
         });
         chips.appendChild(b);
       }
+
+      // "Only one-of-a-kind" — mascots whose normalized name appears at exactly
+      // one school in the visible layers.
+      const uniqueOnly = document.getElementById("unique-only");
+      const uniqueCount = document.getElementById("unique-count");
+
+      function refreshUnique() {
+        const counts = recomputeUniqueness();
+        let n = 0;
+        for (const v of counts.values()) if (v === 1) n++;
+        uniqueCount.textContent = n ? n.toLocaleString() : "";
+        applyMascotFilter(filterInput.value);
+      }
+      uniqueOnly.addEventListener("change", (e) => {
+        uniqueActive = e.target.checked;
+        refreshUnique();
+      });
 
       // Leg slider: a checkbox arms it (so "any" stays the default) and the
       // range picks the count. Both re-run the combined filter.
@@ -505,7 +585,8 @@
         }
       }
 
-      loadOSM();
+      // Uniqueness spans both layers, so recompute once the OSM cache lands.
+      loadOSM().then(refreshUnique);
     });
   </script>
 </body>
