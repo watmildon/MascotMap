@@ -1,0 +1,695 @@
+{
+  "alligator": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "badger": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "beaver": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 2,
+    "examples": [
+      "Q261363:Castoridae:mammal",
+      "Q47542:beaver:mammal"
+    ]
+  },
+  "bee": {
+    "clades": [
+      "insect"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q7391:bee:insect"
+    ]
+  },
+  "beetle": {
+    "clades": [
+      "insect"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q22671:beetle:insect"
+    ]
+  },
+  "bull": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "camel": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "cat": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q20980826:Felis catus:mammal"
+    ]
+  },
+  "chicken": {
+    "clades": [
+      "bird",
+      "reptile"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q780:chicken:bird+reptile"
+    ]
+  },
+  "cow": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "deer": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "dolphin": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "duck": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "elephant": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "fox": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "frog": {
+    "clades": [
+      "amphibian"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q53636:Anura:amphibian"
+    ]
+  },
+  "gecko": {
+    "clades": [
+      "reptile"
+    ],
+    "candidates": 2,
+    "examples": [
+      "Q1008888:gecko:reptile",
+      "Q15872:gecko:reptile"
+    ]
+  },
+  "goat": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q2934:goat:mammal"
+    ]
+  },
+  "goose": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "gorilla": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "hippopotamus": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "horse": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "jay": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "kangaroo": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "koala": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q36101:koala:mammal"
+    ]
+  },
+  "leopard": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q34706:leopard:mammal"
+    ]
+  },
+  "otter": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q200184:otter:mammal"
+    ]
+  },
+  "owl": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "parrot": {
+    "clades": [
+      "bird",
+      "reptile"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q31431:parrot:bird+reptile"
+    ]
+  },
+  "penguin": {
+    "clades": [
+      "bird",
+      "reptile"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q9147:penguin:bird+reptile"
+    ]
+  },
+  "pig": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 2,
+    "examples": [
+      "Q787:pig:mammal",
+      "Q10798:Q10798:mammal"
+    ]
+  },
+  "rabbit": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "raccoon": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q121439:raccoon:mammal"
+    ]
+  },
+  "raven": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "rhinoceros": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q34718:rhinoceros:mammal"
+    ]
+  },
+  "roadrunner": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "seagull": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "seahorse": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "seal": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "shark": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "snake": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "spider": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "stingray": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "whale": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "wolf": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q18498:grey wolf:mammal"
+    ]
+  },
+  "tiger": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q19939:tiger:mammal"
+    ]
+  },
+  "zebra": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q32789:zebra:mammal"
+    ]
+  },
+  "antelope": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "barracuda": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "bear": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "bison": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "bobcat": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q131907:bobcat:mammal"
+    ]
+  },
+  "cheetah": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q23907:cheetah:mammal"
+    ]
+  },
+  "chipmunk": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q85752125:chipmunk:mammal"
+    ]
+  },
+  "coyote": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 2,
+    "examples": [
+      "Q149892:Canis:mammal",
+      "Q44299:coyote:mammal"
+    ]
+  },
+  "cricket": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "dog": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "donkey": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q19707:donkey:mammal"
+    ]
+  },
+  "dragonfly": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "eagle": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "egret": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "elk": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "hawk": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "heron": {
+    "clades": [
+      "bird",
+      "reptile"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q18789:heron:bird+reptile"
+    ]
+  },
+  "jaguar": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q35694:jaguar:mammal"
+    ]
+  },
+  "kiwi": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "lion": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q140:lion:mammal"
+    ]
+  },
+  "macaw": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "marlin": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "moose": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 2,
+    "examples": [
+      "Q2112320:Eastern moose:mammal",
+      "Q35517:moose:mammal"
+    ]
+  },
+  "panda": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "peacock": {
+    "clades": [
+      "insect"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q158699:Aglais io:insect"
+    ]
+  },
+  "pheasant": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "polar bear": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q33609:Ursus maritimus:mammal"
+    ]
+  },
+  "porcupine": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "cougar": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q35255:cougar:mammal"
+    ]
+  },
+  "lobster": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "salmon": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "scorpion": {
+    "clades": [
+      "arachnid"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q19125:scorpion:arachnid"
+    ]
+  },
+  "squirrel": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q9482:squirrel:mammal"
+    ]
+  },
+  "swan": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "wolverine": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q14334:wolverine:mammal"
+    ]
+  },
+  "crane": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "grizzly bear": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q171004:grizzly bear:mammal"
+    ]
+  },
+  "husky": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "bulldog": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "terrier": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "koi": {
+    "clades": [],
+    "note": "taxon found, no clade"
+  },
+  "ram": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "sheep": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "gull": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "orca": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "falcon": {
+    "clades": [
+      "bird",
+      "reptile"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q43489:falcon:bird+reptile"
+    ]
+  },
+  "cardinal": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "hornet": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "yellowjacket": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "wasp": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "ant": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "butterfly": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "monarch butterfly": {
+    "clades": [
+      "insect"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q212398:Danaus plexippus:insect"
+    ]
+  },
+  "crawfish": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "catfish": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "trout": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "bat": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "mustang": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "colt": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "bronco": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "longhorn": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "buffalo": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "panther": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "puma": {
+    "clades": [
+      "mammal"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q35255:cougar:mammal"
+    ]
+  },
+  "lynx": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "osprey": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "pelican": {
+    "clades": [
+      "bird",
+      "reptile"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q19413:pelican:bird+reptile"
+    ]
+  },
+  "flamingo": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "toucan": {
+    "clades": [
+      "bird",
+      "reptile"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q1325045:toucan:bird+reptile"
+    ]
+  },
+  "condor": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "vulture": {
+    "clades": [],
+    "note": "no taxon match"
+  },
+  "phoenix": {
+    "clades": [
+      "insect"
+    ],
+    "candidates": 1,
+    "examples": [
+      "Q1265903:Eulithis prunata:insect"
+    ]
+  }
+}

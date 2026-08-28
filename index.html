@@ -7,6 +7,7 @@
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="./mascot-icons.js"></script>
+  <script src="./mascot-categories.js"></script>
   <style>
     html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
     #map { position: absolute; inset: 0; }
@@ -24,6 +25,19 @@
       width: 100%; box-sizing: border-box; margin-top: 8px; padding: 5px 8px;
       font-size: 13px; border: 1px solid #bbb; border-radius: 4px;
     }
+    #chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+    #chips button {
+      font: inherit; font-size: 12px; padding: 2px 8px; cursor: pointer;
+      border: 1px solid #ccd; border-radius: 999px; background: #f4f6fa; color: #334;
+    }
+    #chips button:hover { background: #e6ebf5; }
+    #chips button[aria-pressed="true"] { background: #2065c8; border-color: #2065c8; color: #fff; }
+    #legs-row { margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; }
+    #legs-toggle-label { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; cursor: pointer; }
+    #legs-value { margin-left: auto; color: #2065c8; font-variant-numeric: tabular-nums; }
+    #legs-slider { width: 100%; box-sizing: border-box; margin: 0; }
+    #legs-slider:disabled { opacity: 0.4; }
+    #legs-ticks { display: flex; justify-content: space-between; font-size: 10px; color: #999; margin-top: -2px; }
     #status { margin-top: 8px; font-size: 12px; color: #666; min-height: 1em; }
     .maplibregl-popup-content { font-size: 13px; }
     .maplibregl-popup-content b { display: block; font-size: 14px; }
@@ -46,7 +60,18 @@
       <input type="checkbox" id="toggle-scraped" checked /> Scraped candidates
       <span class="count" id="count-scraped"></span>
     </label>
-    <input type="search" id="mascot-filter" placeholder="Filter mascots (contains)…" autocomplete="off" />
+    <input type="search" id="mascot-filter" list="category-list"
+           placeholder="Try “mammal”, or any mascot name…" autocomplete="off" />
+    <datalist id="category-list"></datalist>
+    <div id="chips"></div>
+    <div id="legs-row">
+      <label id="legs-toggle-label">
+        <input type="checkbox" id="legs-enabled" /> Legs:
+        <output id="legs-value">any</output>
+      </label>
+      <input type="range" id="legs-slider" min="0" max="8" step="1" value="4" disabled />
+      <div id="legs-ticks"><span>0</span><span>2</span><span>4</span><span>6</span><span>8+</span></div>
+    </div>
     <div id="status">Loading…</div>
   </div>
 
@@ -55,20 +80,66 @@
     const FALLBACK_ICON = "icons8-school-60";
     const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
+    // Lowercase, strip punctuation, and de-pluralize so "Eagle", "eagles" and
+    // "Eagles!" all collapse to one key.
+    function normalizeMascot(s) {
+      const n = s.toLowerCase().trim().replace(/[^a-z0-9 ]/g, "");
+      return n.replace(/ies$/, "y").replace(/([^s])s$/, "$1");
+    }
+
+    // Secondary lookup built from the curated map: normalized name -> icon.
+    // The exact-match map still wins; this only catches what it misses.
+    const LOOSE_ICON_INDEX = (() => {
+      const idx = {};
+      for (const [name, icon] of Object.entries(window.MASCOT_ICON_MAP)) {
+        const n = normalizeMascot(name);
+        if (!(n in idx)) idx[n] = icon;
+      }
+      return idx;
+    })();
+
+    // Placeholders that mean "no mascot recorded". Checked before splitting so
+    // "N/a" isn't torn into "N" and "a" and matched as a letter.
+    const NULLISH_MASCOT = /^(n\/?a|none|null|unknown|tbd|\?+|-+)$/i;
+
+    // Many values name several mascots at once — "Tigers and Lady Tigers",
+    // "Hornets/Raiders", "Wonder Boys & Golden Suns". Split on those separators
+    // so each part can be matched independently.
+    function mascotParts(raw) {
+      return raw.split(/;|\/|,| and | or | & /i).map((s) => s.trim()).filter(Boolean);
+    }
+
+    // Match a single mascot name against the curated map, exact first then
+    // case/plural-normalized. Returns null if neither hits.
+    function lookupIcon(name) {
+      if (window.MASCOT_ICON_MAP[name]) return window.MASCOT_ICON_MAP[name];
+      return LOOSE_ICON_INDEX[normalizeMascot(name)] || null;
+    }
+
     // Resolve a feature's mascot value to an icon filename (no .png), mirroring Style.ultra:
     //  1. prefer mascot:iconography, else mascot
-    //  2. if value contains ';', take the part before it
-    //  3. exact-match against the alias map
+    //  2. bail out on placeholder values ("N/a", "None", "?")
+    //  3. try the whole string first (some curated keys contain a separator),
+    //     then split on ';', '/', ',', ' and ', ' or ', ' & ' and try each part,
+    //     exact-match then case/plural-normalized
     //  4. else Letterman_<UPPERCASE first letter> if alphabetic
     //  5. else generic school icon
     function iconForProps(props) {
-      let raw = props["mascot:iconography"] || props["mascot"] || "";
-      const semi = raw.indexOf(";");
-      if (semi >= 0) raw = raw.slice(0, semi);
-      raw = raw.trim();
-      if (!raw) return FALLBACK_ICON;
-      if (window.MASCOT_ICON_MAP[raw]) return window.MASCOT_ICON_MAP[raw];
-      const first = raw[0].toLowerCase();
+      const raw = (props["mascot:iconography"] || props["mascot"] || "").trim();
+      if (!raw || NULLISH_MASCOT.test(raw)) return FALLBACK_ICON;
+      // A curated entry for the whole string wins over splitting — a few keys
+      // legitimately contain a separator (e.g. "Goliaths and Athenas").
+      const whole = lookupIcon(raw);
+      if (whole) return whole;
+      const parts = mascotParts(raw);
+      for (const part of parts) {
+        if (NULLISH_MASCOT.test(part)) continue;
+        const icon = lookupIcon(part);
+        if (icon) return icon;
+      }
+      // Nothing matched — fall back on the first real part's initial.
+      const lead = parts.find((p) => !NULLISH_MASCOT.test(p)) || raw;
+      const first = lead[0].toLowerCase();
       if (LETTERS.includes(first)) return "Letterman_" + first.toUpperCase();
       return FALLBACK_ICON;
     }
@@ -100,6 +171,16 @@
         const icon = iconForProps(f.properties || {});
         f.properties = f.properties || {};
         f.properties.icon = icon;
+        // Categories ride on the icon concept, so aliases inherit them for free.
+        // Stored as a delimited string because MapLibre filter expressions can't
+        // index into arrays; "|a|b|" lets us do a substring test for "|a|".
+        const cats = (window.MASCOT_CATEGORIES && window.MASCOT_CATEGORIES[icon]) || [];
+        f.properties.cats = cats.length ? "|" + cats.join("|") + "|" : "";
+        // Leg count for the slider. -1 means "legs don't apply" (an anchor, a
+        // snowflake) as opposed to a real 0 (snakes, fish, ghosts), so the
+        // slider can exclude the former while still matching the latter.
+        const legs = window.MASCOT_LEGS && window.MASCOT_LEGS[icon];
+        f.properties.legs = typeof legs === "number" ? legs : -1;
         needed.add(icon);
       }
       await Promise.all([...needed].map((n) => ensureIcon(map, n)));
@@ -156,17 +237,115 @@
       map.setLayoutProperty(id + "-symbol", "visibility", v);
     }
 
-    // Case-insensitive "contains" filter on the mascot value, applied to every
-    // layer. Empty term clears the filter (shows everything).
+    // Every category name present in the data, for suggestions and matching.
+    const ALL_CATEGORIES = (() => {
+      const s = new Set();
+      for (const cats of Object.values(window.MASCOT_CATEGORIES || {})) cats.forEach((c) => s.add(c));
+      return [...s].sort();
+    })();
+
+    // A few plain-English words people are likelier to type than our tag names.
+    const CATEGORY_ALIASES = {
+      animals: "animal", mammals: "mammal", birds: "bird", fish: "fish", fishes: "fish",
+      reptiles: "reptile", insects: "insect", bugs: "insect", amphibians: "amphibian",
+      people: "person", persons: "person", humans: "person", warriors: "warrior",
+      mythical: "mythical", myth: "mythical", legendary: "mythical", monsters: "mythical",
+      plants: "plant", foods: "food", vehicles: "vehicle", weapons: "weapon",
+      objects: "object", places: "place", jobs: "occupation", occupations: "occupation",
+      weather: "weather", storms: "weather", space: "celestial", dinosaurs: "dinosaur",
+      dogs: "mammal", cats: "mammal",
+    };
+
+    // Terms that select mascots with no category at all. Not a real category,
+    // so it gets its own filter branch rather than a tag lookup.
+    const UNCATEGORIZED_TERMS = ["uncategorized", "uncategorised", "unknown", "other", "none"];
+
+    // Resolve a typed term to a category name, or null if it isn't one.
+    function categoryFor(term) {
+      if (ALL_CATEGORIES.includes(term)) return term;
+      const alias = CATEGORY_ALIASES[term];
+      return alias && ALL_CATEGORIES.includes(alias) ? alias : null;
+    }
+
+    // Filter on the mascot value. If the term names a category (e.g. "mammal"),
+    // match on the stamped category tags instead of the mascot text — that's what
+    // makes "mammal" return bears, cougars and mustangs rather than nothing.
+    // Otherwise fall back to a case-insensitive "contains" on the mascot name.
     function applyMascotFilter(term) {
       term = term.trim().toLowerCase();
-      const filter = term === ""
-        ? null
-        : [">=", ["index-of", term, ["downcase", ["coalesce", ["get", "mascot"], ""]]], 0];
+      let filter = null, mode = "";
+      if (term !== "") {
+        const cat = categoryFor(term);
+        if (UNCATEGORIZED_TERMS.includes(term)) {
+          // The inverse of a category: mascots we couldn't resolve to an icon
+          // concept ("Dons", "Qughsatkut", "?"). Browsable so the tail is
+          // visible rather than silently absent.
+          filter = ["==", ["coalesce", ["get", "cats"], ""], ""];
+          mode = "uncategorized";
+        } else if (cat) {
+          filter = [">=", ["index-of", "|" + cat + "|", ["coalesce", ["get", "cats"], ""]], 0];
+          mode = "category";
+        } else {
+          filter = [">=", ["index-of", term, ["downcase", ["coalesce", ["get", "mascot"], ""]]], 0];
+          mode = "text";
+        }
+      }
+      // The leg slider is an independent axis — combine rather than replace.
+      const legFilter = legsFilterExpr();
+      if (legFilter) filter = filter ? ["all", filter, legFilter] : legFilter;
+
       for (const id of ["osm", "scraped"]) {
         map.setFilter(id + "-circle", filter);
         map.setFilter(id + "-symbol", filter);
       }
+      reportFilter(term, mode);
+    }
+
+    // Current state of the leg slider. legsActive === false means "any".
+    let legsActive = false;
+    let legsWanted = 4;
+
+    // 8 is "8 or more"; -1 (legs don't apply) never matches while the slider is on.
+    function legsFilterExpr() {
+      if (!legsActive) return null;
+      const g = ["coalesce", ["get", "legs"], -1];
+      return legsWanted >= 8 ? [">=", g, 8] : ["==", g, legsWanted];
+    }
+
+    function legsMatch(p) {
+      if (!legsActive) return true;
+      const n = typeof p.legs === "number" ? p.legs : -1;
+      return legsWanted >= 8 ? n >= 8 : n === legsWanted;
+    }
+
+    // Count what a filter actually matched, so an empty result is legible
+    // rather than looking like a broken map.
+    function reportFilter(term, mode) {
+      if (!term && !legsActive) { setStatus(""); return; }
+      let n = 0;
+      for (const id of ["osm", "scraped"]) {
+        const src = map.getSource(id);
+        const data = src && src._data;
+        if (!data || !data.features) continue;
+        for (const f of data.features) {
+          const p = f.properties || {};
+          if (!legsMatch(p)) continue;
+          if (mode === "uncategorized") {
+            if (!(p.cats || "")) n++;
+          } else if (mode === "category") {
+            const cat = categoryFor(term);
+            if (cat && (p.cats || "").includes("|" + cat + "|")) n++;
+          } else if (!term || (p.mascot || "").toLowerCase().includes(term)) n++;
+        }
+      }
+      const termWhat = mode === "uncategorized" ? "no category"
+        : mode === "category" ? `category "${categoryFor(term)}"` : `"${term}"`;
+      const legWhat = legsActive
+        ? (legsWanted >= 8 ? "8+ legs" : legsWanted === 1 ? "1 leg" : `${legsWanted} legs`)
+        : "";
+      const what = term && legsActive ? `${termWhat} with ${legWhat}`
+        : legsActive ? legWhat : termWhat;
+      setStatus(n ? `${n.toLocaleString()} matching ${what}` : `No mascots match ${what}`);
     }
 
     // Build an "edit in OSM" URL: deep-link to the element if we have an
@@ -235,10 +414,96 @@
         setLayerVisible("scraped", e.target.checked);
       });
 
-      // Live "contains" filter on mascot text, across both layers.
-      document.getElementById("mascot-filter").addEventListener("input", (e) => {
+      // Live filter across both layers — category-aware, else mascot text.
+      const filterInput = document.getElementById("mascot-filter");
+      filterInput.addEventListener("input", (e) => {
         applyMascotFilter(e.target.value);
+        syncChips(e.target.value.trim().toLowerCase());
       });
+
+      // Populate the type-ahead list with every available category.
+      const dl = document.getElementById("category-list");
+      for (const c of [...ALL_CATEGORIES, "uncategorized"]) {
+        const o = document.createElement("option");
+        o.value = c;
+        dl.appendChild(o);
+      }
+
+      // A handful of one-click categories; the rest are discoverable by typing.
+      const QUICK = ["mammal", "bird", "fish", "reptile", "insect", "mythical",
+                     "person", "weather", "uncategorized"];
+      const chips = document.getElementById("chips");
+      for (const c of QUICK) {
+        if (!ALL_CATEGORIES.includes(c) && !UNCATEGORIZED_TERMS.includes(c)) continue;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = c;
+        b.dataset.cat = c;
+        b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", () => {
+          // Clicking an active chip clears it.
+          const on = b.getAttribute("aria-pressed") === "true";
+          const term = on ? "" : c;
+          filterInput.value = term;
+          applyMascotFilter(term);
+          syncChips(term);
+        });
+        chips.appendChild(b);
+      }
+
+      // Leg slider: a checkbox arms it (so "any" stays the default) and the
+      // range picks the count. Both re-run the combined filter.
+      const legsEnabled = document.getElementById("legs-enabled");
+      const legsSlider = document.getElementById("legs-slider");
+      const legsValue = document.getElementById("legs-value");
+
+      // Leg counts that actually occur in the loaded data, so the slider can
+      // say "none" for the gaps (nothing has 1, 3, 5 or 7 legs) instead of
+      // looking broken.
+      function availableLegCounts() {
+        const seen = new Set();
+        for (const id of ["osm", "scraped"]) {
+          const src = map.getSource(id);
+          const data = src && src._data;
+          if (!data || !data.features) continue;
+          for (const f of data.features) {
+            const n = (f.properties || {}).legs;
+            if (typeof n === "number" && n >= 0) seen.add(n >= 8 ? 8 : n);
+          }
+        }
+        return seen;
+      }
+
+      function legsLabel() {
+        if (!legsActive) return "any";
+        const label = legsWanted >= 8 ? "8+" : String(legsWanted);
+        return availableLegCounts().has(legsWanted) ? label : label + " (none)";
+      }
+      function refreshLegs() {
+        legsSlider.disabled = !legsActive;
+        legsValue.textContent = legsLabel();
+        applyMascotFilter(filterInput.value);
+      }
+      legsEnabled.addEventListener("change", (e) => {
+        legsActive = e.target.checked;
+        refreshLegs();
+      });
+      legsSlider.addEventListener("input", (e) => {
+        legsWanted = Number(e.target.value);
+        // Dragging the slider implies you want it on.
+        if (!legsActive) { legsActive = true; legsEnabled.checked = true; }
+        refreshLegs();
+      });
+
+      function syncChips(term) {
+        // "uncategorized" isn't a category, so match it on the term itself.
+        const active = !term ? null
+          : UNCATEGORIZED_TERMS.includes(term) ? "uncategorized"
+          : categoryFor(term);
+        for (const b of chips.querySelectorAll("button")) {
+          b.setAttribute("aria-pressed", String(b.dataset.cat === active));
+        }
+      }
 
       loadOSM();
     });
