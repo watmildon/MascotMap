@@ -1,0 +1,13 @@
+# Normalize line endings so files written on Windows and on Linux/macOS
+# don't churn against each other on every commit.
+* text=auto eol=lf
+
+*.html text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.geojson text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+# Binary assets - never touch these.
+*.png binary

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Mascot Map — Bring Your Own Data demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="./mascot-icons.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+    #map { position: absolute; inset: 0; }
+    #panel {
+      position: absolute; top: 12px; left: 12px; z-index: 1;
+      background: rgba(255,255,255,0.95); border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3); padding: 12px 14px;
+      max-width: 260px; font-size: 14px;
+    }
+    #panel h1 { font-size: 15px; margin: 0 0 8px; }
+    #panel label { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+    #panel .swatch { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; flex: none; box-shadow: 0 0 0 1px #999; }
+    #panel .count { color: #666; font-size: 12px; margin-left: auto; }
+    #mascot-filter {
+      width: 100%; box-sizing: border-box; margin-top: 8px; padding: 5px 8px;
+      font-size: 13px; border: 1px solid #bbb; border-radius: 4px;
+    }
+    #status { margin-top: 8px; font-size: 12px; color: #666; min-height: 1em; }
+    .maplibregl-popup-content { font-size: 13px; }
+    .maplibregl-popup-content b { display: block; font-size: 14px; }
+    .maplibregl-popup-content .src { color: #888; font-size: 11px; margin-top: 4px; }
+    .maplibregl-popup-content .edit { display: inline-block; margin-top: 6px; font-size: 12px; color: #2065c8; text-decoration: none; }
+    .maplibregl-popup-content .edit:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="panel">
+    <h1>🏫 Mascot Map — BYOD demo</h1>
+    <label>
+      <span class="swatch" style="background:#6dad6f"></span>
+      <input type="checkbox" id="toggle-osm" checked /> OSM (QLever)
+      <span class="count" id="count-osm"></span>
+    </label>
+    <label>
+      <span class="swatch" style="background:#d9772b"></span>
+      <input type="checkbox" id="toggle-scraped" checked /> Scraped candidates
+      <span class="count" id="count-scraped"></span>
+    </label>
+    <input type="search" id="mascot-filter" placeholder="Filter mascots (contains)…" autocomplete="off" />
+    <div id="status">Loading…</div>
+  </div>
+
+  <script>
+    const ICON_BASE = "https://raw.githubusercontent.com/watmildon/HighSchoolMascotMap/refs/heads/main/icons/";
+    const FALLBACK_ICON = "icons8-school-60";
+    const LETTERS = "abcdefghijklmnopqrstuvwxyz";
+
+    // Resolve a feature's mascot value to an icon filename (no .png), mirroring Style.ultra:
+    //  1. prefer mascot:iconography, else mascot
+    //  2. if value contains ';', take the part before it
+    //  3. exact-match against the alias map
+    //  4. else Letterman_<UPPERCASE first letter> if alphabetic
+    //  5. else generic school icon
+    function iconForProps(props) {
+      let raw = props["mascot:iconography"] || props["mascot"] || "";
+      const semi = raw.indexOf(";");
+      if (semi >= 0) raw = raw.slice(0, semi);
+      raw = raw.trim();
+      if (!raw) return FALLBACK_ICON;
+      if (window.MASCOT_ICON_MAP[raw]) return window.MASCOT_ICON_MAP[raw];
+      const first = raw[0].toLowerCase();
+      if (LETTERS.includes(first)) return "Letterman_" + first.toUpperCase();
+      return FALLBACK_ICON;
+    }
+
+    // Load an icon PNG into the map's sprite cache once.
+    const loadedIcons = new Set();
+    const pendingIcons = new Map();
+    async function ensureIcon(map, name) {
+      if (loadedIcons.has(name)) return;
+      if (pendingIcons.has(name)) return pendingIcons.get(name);
+      const p = (async () => {
+        try {
+          const img = await map.loadImage(ICON_BASE + name + ".png");
+          if (!map.hasImage(name)) map.addImage(name, img.data);
+        } catch (e) {
+          // fall back silently to the school icon (loaded eagerly below)
+        }
+        loadedIcons.add(name);
+      })();
+      pendingIcons.set(name, p);
+      return p;
+    }
+
+    // Walk a FeatureCollection, stamp an "icon" property on each feature,
+    // and preload every distinct icon it references.
+    async function prepareData(map, fc) {
+      const needed = new Set([FALLBACK_ICON]);
+      for (const f of fc.features) {
+        const icon = iconForProps(f.properties || {});
+        f.properties = f.properties || {};
+        f.properties.icon = icon;
+        needed.add(icon);
+      }
+      await Promise.all([...needed].map((n) => ensureIcon(map, n)));
+      return fc;
+    }
+
+    // OSM mascots come from a cached worldwide snapshot pulled from the QLever
+    // osm-planet SPARQL endpoint (see fetch-osm.mjs to refresh it).
+    const OSM_CACHE_URL = "./data/osm-qlever.geojson";
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+      center: [-86.8, 33.5],
+      zoom: 7,
+      hash: "map",
+    });
+    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.addControl(new maplibregl.GeolocateControl({
+      positionOptions: { enableHighAccuracy: true },
+      trackUserLocation: true,
+    }), "top-right");
+
+    const status = document.getElementById("status");
+    function setStatus(msg) { status.textContent = msg; }
+
+    // Add a circle + symbol layer pair backed by a GeoJSON source.
+    function addMascotLayers(id, color) {
+      map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({
+        id: id + "-circle", type: "circle", source: id,
+        paint: {
+          "circle-color": color,
+          "circle-stroke-color": "#fff",
+          "circle-stroke-width": 2,
+          "circle-radius": 3,
+        },
+      });
+      map.addLayer({
+        id: id + "-symbol", type: "symbol", source: id,
+        layout: {
+          "icon-image": ["get", "icon"],
+          "icon-size": 0.5,
+          // icon-padding 0 + default icon-allow-overlap:false → collide-and-hide,
+          // matching the Overpass Ultra style (no overlapping icons).
+          "icon-padding": 0,
+        },
+      });
+    }
+
+    function setLayerVisible(id, visible) {
+      const v = visible ? "visible" : "none";
+      map.setLayoutProperty(id + "-circle", "visibility", v);
+      map.setLayoutProperty(id + "-symbol", "visibility", v);
+    }
+
+    // Case-insensitive "contains" filter on the mascot value, applied to every
+    // layer. Empty term clears the filter (shows everything).
+    function applyMascotFilter(term) {
+      term = term.trim().toLowerCase();
+      const filter = term === ""
+        ? null
+        : [">=", ["index-of", term, ["downcase", ["coalesce", ["get", "mascot"], ""]]], 0];
+      for (const id of ["osm", "scraped"]) {
+        map.setFilter(id + "-circle", filter);
+        map.setFilter(id + "-symbol", filter);
+      }
+    }
+
+    // Build an "edit in OSM" URL: deep-link to the element if we have an
+    // osm_id (e.g. "way/123"), otherwise open the iD editor at the location.
+    function editInOsmUrl(osmId, lngLat) {
+      const m = /^(node|way|relation)\/(\d+)$/.exec(osmId || "");
+      if (m) return `https://www.openstreetmap.org/edit?${m[1]}=${m[2]}`;
+      return `https://www.openstreetmap.org/edit#map=18/${lngLat.lat.toFixed(6)}/${lngLat.lng.toFixed(6)}`;
+    }
+
+    // Popup on click for either layer.
+    function wirePopups(id) {
+      map.on("click", id + "-symbol", (e) => {
+        const f = e.features[0];
+        const p = f.properties;
+        const coords = { lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] };
+        const url = editInOsmUrl(p.osm_id, coords);
+        const label = p.osm_id ? "Edit in OSM" : "Open OSM here";
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<b>${p.name || ""}</b>${p.mascot || "—"}` +
+            `<div class="src">${id === "osm" ? "OSM" : "scraped"} · ${p.osm_id || "no linked element"}</div>` +
+            `<a class="edit" href="${url}" target="_blank" rel="noopener">${label} ↗</a>`
+          )
+          .addTo(map);
+      });
+      map.on("mouseenter", id + "-symbol", () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", id + "-symbol", () => (map.getCanvas().style.cursor = ""));
+    }
+
+    async function loadOSM() {
+      setStatus("Loading OSM cache…");
+      try {
+        const fc = await (await fetch(OSM_CACHE_URL)).json();
+        const prepared = await prepareData(map, fc);
+        map.getSource("osm").setData(prepared);
+        document.getElementById("count-osm").textContent = prepared.features.length;
+        setStatus("");
+      } catch (e) {
+        setStatus("Could not load OSM cache — run fetch-osm.mjs and serve over http.");
+      }
+    }
+
+    map.on("load", async () => {
+      addMascotLayers("scraped", "#d9772b");
+      addMascotLayers("osm", "#6dad6f");
+      wirePopups("scraped");
+      wirePopups("osm");
+
+      // Load scraped GeoJSON from the data/ folder.
+      try {
+        const fc = await (await fetch("./data/candidates-webmap.geojson")).json();
+        const prepared = await prepareData(map, fc);
+        map.getSource("scraped").setData(prepared);
+        document.getElementById("count-scraped").textContent = prepared.features.length;
+      } catch (e) {
+        setStatus("Could not load scraped data — are you serving over http?");
+      }
+
+      // Toggles just flip layer visibility — both layers are loaded once.
+      document.getElementById("toggle-osm").addEventListener("change", (e) => {
+        setLayerVisible("osm", e.target.checked);
+      });
+      document.getElementById("toggle-scraped").addEventListener("change", (e) => {
+        setLayerVisible("scraped", e.target.checked);
+      });
+
+      // Live "contains" filter on mascot text, across both layers.
+      document.getElementById("mascot-filter").addEventListener("input", (e) => {
+        applyMascotFilter(e.target.value);
+      });
+
+      loadOSM();
+    });
+  </script>
+</body>
+</html>

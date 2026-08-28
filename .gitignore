@@ -1,0 +1,27 @@
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+
+# Node
+node_modules/
+
+# AI/LLM assistants
+.claude/
+.cursor/
+.aider*
+.continue/
+.codeium/
+.windsurf/
+.github/copilot-*
+CLAUDE.md
+AGENTS.md
+.specstory/
+
+# Temporary files
+*.tmp
+*.temp
+~$*
